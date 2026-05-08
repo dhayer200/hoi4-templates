@@ -45,13 +45,22 @@ class Block:
 
 _TOKEN_RE = re.compile(
     r"""
-    \#[^\n]*           # comment (skipped during tokenization)
-    | "(?:[^"\\]|\\.)*"   # quoted string
-    | [{}=]            # punctuation
-    | [^\s{}="#]+      # bare identifier or number
+    \#[^\n]*               # comment (skipped during tokenization)
+    | "(?:[^"\\]|\\.)*"    # quoted string
+    | <=|>=|!=             # multi-char comparison operators
+    | [{}=<>]              # single-char punctuation and comparison
+    | [^\s{}=<>"#]+        # bare identifier or number
     """,
     re.VERBOSE,
 )
+
+
+# Operators we treat as "assigns a value to this key". Paradox uses < / > / <=
+# / >= / != inside constraint blocks (e.g. `count < 2` in module_count_limit).
+# We intentionally collapse all of them to plain assignment for now: consumers
+# that care about constraint semantics can re-derive them by re-parsing those
+# blocks at a higher level. For data extraction this is enough.
+_ASSIGN_OPS = frozenset({"=", "<", ">", "<=", ">=", "!="})
 
 
 def _tokenize(text: str) -> Iterator[str]:
@@ -110,10 +119,11 @@ class _Parser:
                 self._consume()
                 return Block(items)
             key = self._consume()
-            eq = self._peek()
-            if eq != "=":
+            op = self._peek()
+            if op not in _ASSIGN_OPS:
                 raise ValueError(
-                    f"expected '=' after key {key!r}, got {eq!r} (pos {self.i})"
+                    f"expected assignment operator after key {key!r}, "
+                    f"got {op!r} (pos {self.i})"
                 )
             self._consume()
             value = self._parse_value()
@@ -132,8 +142,11 @@ class _Parser:
         if self._peek() == "}":
             self._consume()
             return Block([])
-        # Look ahead one token: a block has `key =` while a list has bare tokens.
-        if self.i + 1 < len(self.tokens) and self.tokens[self.i + 1] == "=":
+        # Look ahead one token: a block has `key <op>` while a list has bare tokens.
+        if (
+            self.i + 1 < len(self.tokens)
+            and self.tokens[self.i + 1] in _ASSIGN_OPS
+        ):
             return self._parse_pairs(top_level=False)
         items: list[Value] = []
         while True:
