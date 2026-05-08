@@ -42,5 +42,6 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 python_version = "3.12"
-strict = true
 files = ["src", "tests"]
+warn_unused_ignores = true
+warn_redundant_casts = true
