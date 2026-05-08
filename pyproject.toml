@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hoi4-templates"
+version = "0.0.0"
+description = "Optimal land-division templates for Hearts of Iron IV, derived from the combat math."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [
+  { name = "hoi4-templates contributors" }
+]
+dependencies = [
+  "click>=8.1",
+  "numpy>=2.0",
+  "pandas>=2.2",
+  "pulp>=2.8",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.5",
+  "mypy>=1.10",
+]
+
+[project.scripts]
+hoi4-templates = "hoi4_templates.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hoi4_templates"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
