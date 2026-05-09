@@ -1,0 +1,209 @@
+"""Division template data model and stats roll-up.
+
+A template is an ordered list of line battalions (each a sub_unit name plus
+a count) and an unordered list of support companies. We compute aggregate
+combat stats by summing per-battalion contributions, then applying the rules
+that are not pure sums (org takes the minimum across battalions, hardness is
+a strength-weighted average, etc.).
+
+This file is the math centerpiece. Terrain modifiers and tech bonuses live
+in sibling modules and are applied as separate steps.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+from hoi4_templates.parse.equipment import Equipment
+from hoi4_templates.parse.units import SubUnit
+
+
+@dataclass
+class TemplateLine:
+    """A line battalion entry in a template: sub_unit name + count."""
+
+    sub_unit: str
+    count: int = 1
+
+
+@dataclass
+class Template:
+    """A division template.
+
+    `line` is the line battalions (max 25 per Paradox rules).
+    `support` is the support company names (max 5).
+    """
+
+    name: str
+    line: list[TemplateLine] = field(default_factory=list)
+    support: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TemplateStats:
+    """Aggregate stats for a template under a fixed equipment choice.
+
+    Sum-style stats: combat_width, soft_attack, hard_attack, ap_attack,
+    breakthrough, defense, manpower, max_strength, build_cost_ic.
+    Min-style stats: max_organisation (taken across line battalions).
+    Strength-weighted: hardness, armor_value (heavy battalions dominate).
+    """
+
+    combat_width: float = 0.0
+    soft_attack: float = 0.0
+    hard_attack: float = 0.0
+    ap_attack: float = 0.0
+    air_attack: float = 0.0
+    breakthrough: float = 0.0
+    defense: float = 0.0
+    armor_value: float = 0.0
+    hardness: float = 0.0
+    max_organisation: float = 0.0
+    max_strength: float = 0.0
+    manpower: int = 0
+    build_cost_ic: float = 0.0
+    line_battalions: int = 0
+    support_companies: int = 0
+
+    def as_dict(self) -> dict[str, float]:
+        return {
+            "combat_width": self.combat_width,
+            "soft_attack": self.soft_attack,
+            "hard_attack": self.hard_attack,
+            "ap_attack": self.ap_attack,
+            "air_attack": self.air_attack,
+            "breakthrough": self.breakthrough,
+            "defense": self.defense,
+            "armor_value": self.armor_value,
+            "hardness": self.hardness,
+            "max_organisation": self.max_organisation,
+            "max_strength": self.max_strength,
+            "manpower": float(self.manpower),
+            "build_cost_ic": self.build_cost_ic,
+            "line_battalions": float(self.line_battalions),
+            "support_companies": float(self.support_companies),
+        }
+
+
+def _battalion_combat_contribution(
+    sub_unit: SubUnit,
+    equipment_for: Mapping[str, Equipment],
+) -> dict[str, float]:
+    """Return one battalion's contribution to template combat stats.
+
+    `equipment_for[archetype]` is the chosen variant of that equipment archetype.
+    If a battalion needs `infantry_equipment = 100` and the chosen variant is
+    infantry_equipment_2, its soft_attack, defense, etc. come from _2.
+
+    Battalion-level cost is summed across all needed equipments using the
+    archetype's `build_cost_ic` weighted by the need quantity.
+    """
+    sa = ha = apa = aa = brk = defn = 0.0
+    armor = hardness = 0.0
+    cost = 0.0
+    for archetype, qty in sub_unit.need.items():
+        eq = equipment_for.get(archetype)
+        if eq is None:
+            continue
+        sa += eq.soft_attack
+        ha += eq.hard_attack
+        apa += eq.ap_attack
+        aa += eq.air_attack
+        brk += eq.breakthrough
+        defn += eq.defense
+        # For armor/hardness we take the heaviest equipment on the battalion
+        # (a mech inf battalion gets its hardness from the mechanized chassis,
+        # not its rifles). The wiki uses the same dominant-equipment rule.
+        if eq.armor_value > armor:
+            armor = eq.armor_value
+        if eq.hardness > hardness:
+            hardness = eq.hardness
+        cost += eq.build_cost_ic * qty
+    return {
+        "soft_attack": sa,
+        "hard_attack": ha,
+        "ap_attack": apa,
+        "air_attack": aa,
+        "breakthrough": brk,
+        "defense": defn,
+        "armor_value": armor,
+        "hardness": hardness,
+        "build_cost_ic": cost,
+    }
+
+
+def aggregate_stats(
+    template: Template,
+    sub_units: Mapping[str, SubUnit],
+    equipment_for: Mapping[str, Equipment],
+) -> TemplateStats:
+    """Roll up a template into TemplateStats given a fixed equipment choice.
+
+    `sub_units` is name -> SubUnit. `equipment_for` is archetype -> chosen
+    Equipment variant for that archetype. Missing entries in either map are
+    treated as zero contribution (so a typo or missing equipment does not
+    crash, but the result will be wrong).
+
+    Notes on combination rules:
+      * combat_width sums across line battalions (support add 0 width).
+      * soft_attack, hard_attack, ap_attack, air_attack, breakthrough,
+        defense, manpower, max_strength, build_cost_ic sum.
+      * max_organisation is the MINIMUM across line battalions (a division's
+        org is bottlenecked by its weakest unit).
+      * armor_value and hardness are strength-weighted averages across
+        line battalions, computed from each battalion's max_strength.
+    """
+    stats = TemplateStats()
+    line_orgs: list[float] = []
+    weighted_armor = 0.0
+    weighted_hardness = 0.0
+    strength_total = 0.0
+
+    for entry in template.line:
+        su = sub_units.get(entry.sub_unit)
+        if su is None or entry.count <= 0:
+            continue
+        contrib = _battalion_combat_contribution(su, equipment_for)
+        stats.combat_width += su.combat_width * entry.count
+        stats.soft_attack += contrib["soft_attack"] * entry.count
+        stats.hard_attack += contrib["hard_attack"] * entry.count
+        stats.ap_attack += contrib["ap_attack"] * entry.count
+        stats.air_attack += contrib["air_attack"] * entry.count
+        stats.breakthrough += contrib["breakthrough"] * entry.count
+        stats.defense += contrib["defense"] * entry.count
+        stats.max_strength += su.max_strength * entry.count
+        stats.manpower += su.manpower * entry.count
+        stats.build_cost_ic += contrib["build_cost_ic"] * entry.count
+        stats.line_battalions += entry.count
+
+        for _ in range(entry.count):
+            line_orgs.append(su.max_organisation)
+            strength = su.max_strength
+            weighted_armor += contrib["armor_value"] * strength
+            weighted_hardness += contrib["hardness"] * strength
+            strength_total += strength
+
+    for support_name in template.support:
+        su = sub_units.get(support_name)
+        if su is None:
+            continue
+        contrib = _battalion_combat_contribution(su, equipment_for)
+        # Support companies do not add combat width or organisation but do
+        # contribute their attack/defense/cost stats.
+        stats.soft_attack += contrib["soft_attack"]
+        stats.hard_attack += contrib["hard_attack"]
+        stats.ap_attack += contrib["ap_attack"]
+        stats.air_attack += contrib["air_attack"]
+        stats.breakthrough += contrib["breakthrough"]
+        stats.defense += contrib["defense"]
+        stats.manpower += su.manpower
+        stats.build_cost_ic += contrib["build_cost_ic"]
+        stats.support_companies += 1
+
+    if line_orgs:
+        stats.max_organisation = min(line_orgs)
+    if strength_total > 0:
+        stats.armor_value = weighted_armor / strength_total
+        stats.hardness = weighted_hardness / strength_total
+    return stats
