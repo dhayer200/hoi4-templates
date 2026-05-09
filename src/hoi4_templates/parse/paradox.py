@@ -103,60 +103,68 @@ class _Parser:
         return tok
 
     def parse_top(self) -> Block:
-        return self._parse_pairs(top_level=True)
-
-    def _parse_pairs(self, top_level: bool) -> Block:
-        items: list[tuple[str, Value]] = []
-        while True:
-            tok = self._peek()
-            if tok is None:
-                if top_level:
-                    return Block(items)
-                raise ValueError("unexpected end of input inside block")
-            if tok == "}":
-                if top_level:
-                    raise ValueError("unexpected '}' at top level")
-                self._consume()
-                return Block(items)
-            key = self._consume()
-            op = self._peek()
-            if op not in _ASSIGN_OPS:
-                raise ValueError(
-                    f"expected assignment operator after key {key!r}, "
-                    f"got {op!r} (pos {self.i})"
-                )
-            self._consume()
-            value = self._parse_value()
-            items.append((key, value))
+        result = self._parse_until(terminator=None)
+        assert isinstance(result, Block)
+        return result
 
     def _parse_value(self) -> Value:
         tok = self._peek()
         if tok == "{":
             self._consume()
-            return self._parse_block_or_list()
+            return self._parse_until(terminator="}")
         return _coerce(self._consume())
 
-    def _parse_block_or_list(self) -> Value:
-        # Decide between a block (key = value pairs) and a list of bare values.
-        # Empty `{}` is treated as an empty block.
-        if self._peek() == "}":
-            self._consume()
-            return Block([])
-        # Look ahead one token: a block has `key <op>` while a list has bare tokens.
-        if (
-            self.i + 1 < len(self.tokens)
-            and self.tokens[self.i + 1] in _ASSIGN_OPS
-        ):
-            return self._parse_pairs(top_level=False)
-        items: list[Value] = []
+    def _parse_until(self, terminator: str | None) -> Value:
+        """Parse contents until terminator ('}' inside a block, None at EOF).
+
+        Paradox blocks can mix `key = value` pairs with bare values. Examples:
+
+            enable_equipments = {
+                limit = { has_dlc = "By Blood Alone" }
+                jet_fighter_equipment_2
+            }
+
+        We track whether everything in the block is bare. If so we return a
+        plain list (`{ 1 2 3 }` style). Otherwise we return a Block, with bare
+        items stored under an empty key so callers that walk `block.items`
+        can still see them.
+        """
+        items: list[tuple[str, Value]] = []
+        bare_only = True
         while True:
             tok = self._peek()
             if tok is None:
-                raise ValueError("unexpected end of input inside list")
-            if tok == "}":
+                if terminator is None:
+                    break
+                raise ValueError(f"unexpected EOF, expected {terminator!r}")
+            if tok == terminator:
                 self._consume()
-                return items
-            items.append(_coerce(self._consume()))
+                break
+            if tok == "{":
+                # Nested block as a bare value (rare, but legal).
+                self._consume()
+                items.append(("", self._parse_until("}")))
+                continue
+            nxt = (
+                self.tokens[self.i + 1]
+                if self.i + 1 < len(self.tokens)
+                else None
+            )
+            if nxt in _ASSIGN_OPS:
+                key = self._consume()
+                self._consume()  # operator
+                items.append((key, self._parse_value()))
+                bare_only = False
+            else:
+                items.append(("", _coerce(self._consume())))
+
+        if terminator is None:
+            return Block(items)
+        if not items:
+            return Block(items)
+        if bare_only:
+            return [v for _, v in items]
+        return Block(items)
 
 
 def parse(text: str) -> Block:
