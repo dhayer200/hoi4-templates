@@ -77,9 +77,12 @@ _KNOWN_KEYS: set[str] = {
 
 # Identity fields that should NOT be inherited from the archetype during merge.
 # A variant of `infantry_equipment` is itself not an archetype, has its own
-# archetype pointer, and has its own (or no) parent.
+# archetype pointer, and has its own (or no) parent. `is_buildable` belongs
+# here too: archetypes are commonly marked is_buildable = no (you cannot
+# produce raw `infantry_equipment`), but their variants are buildable unless
+# they themselves opt out (chassis-only research entries do).
 _NON_INHERITABLE: frozenset[str] = frozenset(
-    {"is_archetype", "archetype", "parent"}
+    {"is_archetype", "archetype", "parent", "is_buildable"}
 )
 
 
