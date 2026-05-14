@@ -25,7 +25,13 @@ export HOI4_INSTALL="/path/to/Hearts of Iron IV"
 make all
 ```
 
-`make all` parses the game files, runs the optimizer across the full matrix, and rebuilds both PDFs.
+`make all` parses the game files, runs the optimizer across the full matrix, and rebuilds both PDFs. To run only the optimizer:
+
+```sh
+python -m hoi4_templates.cli optimize-land --progress
+```
+
+The optimizer writes `data/derived/land_matrix.json`, one row per (region, era, wealth, role) cell.
 
 ## Layout
 

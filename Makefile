@@ -3,7 +3,7 @@
 all: paper cookbook
 
 data:
-	python -m hoi4_templates.cli build-data
+	python -m hoi4_templates.cli optimize-land
 
 paper: paper/main.typ
 	typst compile paper/main.typ paper/paper.pdf
