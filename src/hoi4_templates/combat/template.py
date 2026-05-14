@@ -46,8 +46,9 @@ class TemplateStats:
 
     Sum-style stats: combat_width, soft_attack, hard_attack, ap_attack,
     breakthrough, defense, manpower, max_strength, build_cost_ic.
-    Min-style stats: max_organisation (taken across line battalions).
-    Strength-weighted: hardness, armor_value (heavy battalions dominate).
+    Strength-weighted across line battalions: max_organisation, hardness,
+    armor_value (heavy battalions dominate). Support companies do not
+    enter the org / hardness / armor averages.
     """
 
     combat_width: float = 0.0
@@ -149,13 +150,15 @@ def aggregate_stats(
       * combat_width sums across line battalions (support add 0 width).
       * soft_attack, hard_attack, ap_attack, air_attack, breakthrough,
         defense, manpower, max_strength, build_cost_ic sum.
-      * max_organisation is the MINIMUM across line battalions (a division's
-        org is bottlenecked by its weakest unit).
-      * armor_value and hardness are strength-weighted averages across
-        line battalions, computed from each battalion's max_strength.
+      * max_organisation, armor_value, hardness are strength-weighted
+        averages across line battalions: each battalion contributes its
+        value weighted by its max_strength. Support companies do not
+        enter these averages. This matches HOI4's per-division org rule
+        more closely than a simple min and lets brigade-type line units
+        (raw org 0) participate in templates without zeroing out org.
     """
     stats = TemplateStats()
-    line_orgs: list[float] = []
+    weighted_org = 0.0
     weighted_armor = 0.0
     weighted_hardness = 0.0
     strength_total = 0.0
@@ -177,12 +180,11 @@ def aggregate_stats(
         stats.build_cost_ic += contrib["build_cost_ic"] * entry.count
         stats.line_battalions += entry.count
 
-        for _ in range(entry.count):
-            line_orgs.append(su.max_organisation)
-            strength = su.max_strength
-            weighted_armor += contrib["armor_value"] * strength
-            weighted_hardness += contrib["hardness"] * strength
-            strength_total += strength
+        strength = su.max_strength * entry.count
+        weighted_org += su.max_organisation * strength
+        weighted_armor += contrib["armor_value"] * strength
+        weighted_hardness += contrib["hardness"] * strength
+        strength_total += strength
 
     for support_name in template.support:
         su = sub_units.get(support_name)
@@ -201,9 +203,8 @@ def aggregate_stats(
         stats.build_cost_ic += contrib["build_cost_ic"]
         stats.support_companies += 1
 
-    if line_orgs:
-        stats.max_organisation = min(line_orgs)
     if strength_total > 0:
+        stats.max_organisation = weighted_org / strength_total
         stats.armor_value = weighted_armor / strength_total
         stats.hardness = weighted_hardness / strength_total
     return stats

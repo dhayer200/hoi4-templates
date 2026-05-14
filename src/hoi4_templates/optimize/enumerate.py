@@ -33,13 +33,15 @@ def enumerate_line_templates(
     width_tolerance: float = 2.0,
     max_battalions: int = MAX_LINE_BATTALIONS,
     max_per_type: Mapping[str, int] | None = None,
+    min_per_type: Mapping[str, int] | None = None,
 ) -> Iterator[Template]:
     """Yield Templates whose combat_width is in [target - tol, target + tol].
 
     The pool is filtered to sub_units that exist in `sub_units` and have
     combat_width > 0 (line battalions). `max_per_type` lets the caller cap
-    counts per battalion type (e.g. at most 5 artillery_brigade) to shape
-    the search space.
+    counts per battalion type (e.g. at most 5 artillery_brigade) and
+    `min_per_type` requires at least N of a given type (e.g. min 4
+    light_armor for an armor-led cell).
 
     Yielded templates have empty `support` (support enumeration is a
     separate step in `enumerate_supports`).
@@ -52,6 +54,7 @@ def enumerate_line_templates(
         types.append((name, su))
 
     caps = dict(max_per_type or {})
+    mins = dict(min_per_type or {})
 
     def recurse(
         index: int,
@@ -99,6 +102,10 @@ def enumerate_line_templates(
     ):
         if not line:
             continue
+        if mins:
+            counts = {entry.sub_unit: entry.count for entry in line}
+            if any(counts.get(name, 0) < req for name, req in mins.items()):
+                continue
         key = tuple(sorted((entry.sub_unit, entry.count) for entry in line))
         if key in seen:
             continue

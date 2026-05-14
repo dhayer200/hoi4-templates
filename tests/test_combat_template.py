@@ -9,6 +9,8 @@ company. Expected sums are computed by hand in each test.
 
 from __future__ import annotations
 
+import pytest
+
 from hoi4_templates.combat.template import (
     Template,
     TemplateLine,
@@ -140,8 +142,11 @@ def test_seven_two_template() -> None:
     # because the battalion `need`s both. So per art battalion: 25 + 6 = 31.
     # 7 inf * 6 + 2 art * 31 = 42 + 62 = 104.
     assert stats.soft_attack == 104
-    # max_organisation: min(60, 60, 60, 60, 60, 60, 60, 10, 10) = 10
-    assert stats.max_organisation == 10
+    # max_organisation: strength-weighted average across line battalions.
+    # inf: org 60, str 25, count 7 -> strength total 175, weighted org 10500.
+    # art: org 10, str 20, count 2 -> strength total 40, weighted org 400.
+    # Average = (10500 + 400) / (175 + 40) = 10900 / 215 = ~50.7.
+    assert stats.max_organisation == pytest.approx(10900 / 215)
     # IC: 7 inf * (0.5 * 100) + 2 art * (0.5 * 50 + 6 * 36)
     # = 7 * 50 + 2 * (25 + 216) = 350 + 2 * 241 = 350 + 482 = 832
     assert stats.build_cost_ic == 832

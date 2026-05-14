@@ -120,6 +120,25 @@ def test_enumerate_respects_per_type_cap() -> None:
         assert line.get("artillery_brigade", 0) <= 2
 
 
+def test_enumerate_respects_per_type_minimum() -> None:
+    sus = _sub_units()
+    templates = list(
+        enumerate_line_templates(
+            line_pool=["infantry", "artillery_brigade"],
+            sub_units=sus,
+            width_target=20,
+            width_tolerance=0,
+            min_per_type={"artillery_brigade": 4},
+        )
+    )
+    assert templates, "expected at least one composition meeting the minimum"
+    for t in templates:
+        line = _line_lookup(t)
+        assert line.get("artillery_brigade", 0) >= 4
+    line_dicts = {tuple(sorted(_line_lookup(t).items())) for t in templates}
+    assert (("infantry", 10),) not in line_dicts
+
+
 def test_attach_supports_yields_subsets() -> None:
     skeleton = Template(name="", line=[TemplateLine(sub_unit="infantry", count=7)])
     variants = list(attach_supports(skeleton, ["engineer", "recon"]))
