@@ -134,6 +134,35 @@ def _battalion_combat_contribution(
     }
 
 
+def support_contribution(
+    support_name: str,
+    sub_units: Mapping[str, SubUnit],
+    equipment_for: Mapping[str, Equipment],
+) -> dict[str, float] | None:
+    """Return a single support company's stat increments, or None.
+
+    Used by the optimizer to precompute each support's contribution once
+    per cell instead of recomputing inside aggregate_stats for every
+    (skeleton, support_subset) pair. Keys mirror the fields aggregate_stats
+    bumps in its support loop: soft_attack, hard_attack, ap_attack,
+    air_attack, breakthrough, defense, manpower, build_cost_ic.
+    """
+    su = sub_units.get(support_name)
+    if su is None:
+        return None
+    contrib = _battalion_combat_contribution(su, equipment_for)
+    return {
+        "soft_attack": contrib["soft_attack"],
+        "hard_attack": contrib["hard_attack"],
+        "ap_attack": contrib["ap_attack"],
+        "air_attack": contrib["air_attack"],
+        "breakthrough": contrib["breakthrough"],
+        "defense": contrib["defense"],
+        "manpower": float(su.manpower),
+        "build_cost_ic": contrib["build_cost_ic"],
+    }
+
+
 def aggregate_stats(
     template: Template,
     sub_units: Mapping[str, SubUnit],

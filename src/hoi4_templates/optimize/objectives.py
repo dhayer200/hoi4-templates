@@ -100,3 +100,31 @@ def cost_efficient_score(stats: TemplateStats) -> float:
     if stats.build_cost_ic <= 0:
         return 0.0
     return (_attack_power(stats) + 0.3 * stats.defense) / stats.build_cost_ic
+
+
+def space_marine_score(
+    stats: TemplateStats,
+    org_floor: float = 30.0,
+    armor_floor: float = 30.0,
+) -> float:
+    """Hardness x armor x breakthrough per width, with tight org and armor floors.
+
+    The space-marine role is the late-war heavy-armor showpiece: a division
+    that cannot be pierced and cannot be reorganised off the line. Only
+    rich + post-1940 cells field the equipment needed to clear both floors.
+    Below either floor the score is scaled down proportionally so feasibly
+    close templates still rank above zero.
+    """
+    if stats.combat_width <= 0:
+        return 0.0
+    raw = (
+        stats.hardness
+        * stats.armor_value
+        * stats.breakthrough
+        / stats.combat_width
+    )
+    if stats.max_organisation < org_floor:
+        raw *= stats.max_organisation / max(org_floor, _EPSILON)
+    if stats.armor_value < armor_floor:
+        raw *= stats.armor_value / max(armor_floor, _EPSILON)
+    return raw
