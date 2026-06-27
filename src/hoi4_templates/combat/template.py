@@ -31,12 +31,16 @@ class TemplateLine:
 class Template:
     """A division template.
 
-    `line` is the line battalions (max 25 per Paradox rules).
-    `support` is the support company names (max 5).
+    `line` is frontline battalions (max 25 per Paradox rules).
+    `frontline_support` is the TAOG frontline-support layer (engineer, AT, …).
+    `regimental_support` is the single regimental slot (field guns, …).
+    `support` is backline / divisional support (artillery, logistics, …).
     """
 
     name: str
     line: list[TemplateLine] = field(default_factory=list)
+    frontline_support: list[str] = field(default_factory=list)
+    regimental_support: str | None = None
     support: list[str] = field(default_factory=list)
 
 
@@ -65,7 +69,17 @@ class TemplateStats:
     manpower: int = 0
     build_cost_ic: float = 0.0
     line_battalions: int = 0
+    frontline_support_companies: int = 0
+    regimental_support_companies: int = 0
     support_companies: int = 0
+
+    @property
+    def total_support_companies(self) -> int:
+        return (
+            self.frontline_support_companies
+            + self.regimental_support_companies
+            + self.support_companies
+        )
 
     def as_dict(self) -> dict[str, float]:
         return {
@@ -83,7 +97,10 @@ class TemplateStats:
             "manpower": float(self.manpower),
             "build_cost_ic": self.build_cost_ic,
             "line_battalions": float(self.line_battalions),
+            "frontline_support_companies": float(self.frontline_support_companies),
+            "regimental_support_companies": float(self.regimental_support_companies),
             "support_companies": float(self.support_companies),
+            "total_support_companies": float(self.total_support_companies),
         }
 
 
@@ -121,7 +138,7 @@ def _battalion_combat_contribution(
         if eq.hardness > hardness:
             hardness = eq.hardness
         cost += eq.build_cost_ic * qty
-    return {
+    result = {
         "soft_attack": sa,
         "hard_attack": ha,
         "ap_attack": apa,
@@ -132,6 +149,18 @@ def _battalion_combat_contribution(
         "hardness": hardness,
         "build_cost_ic": cost,
     }
+    for stat in (
+        "soft_attack",
+        "hard_attack",
+        "ap_attack",
+        "air_attack",
+        "breakthrough",
+        "defense",
+    ):
+        mod = sub_unit.stat_modifiers.get(stat, 0.0)
+        if mod != 0.0:
+            result[stat] *= 1.0 + mod
+    return result
 
 
 def support_contribution(
@@ -161,6 +190,34 @@ def support_contribution(
         "manpower": float(su.manpower),
         "build_cost_ic": contrib["build_cost_ic"],
     }
+
+
+def _apply_support(
+    stats: TemplateStats,
+    support_name: str,
+    sub_units: Mapping[str, SubUnit],
+    equipment_for: Mapping[str, Equipment],
+    *,
+    layer: str,
+) -> None:
+    su = sub_units.get(support_name)
+    if su is None:
+        return
+    contrib = _battalion_combat_contribution(su, equipment_for)
+    stats.soft_attack += contrib["soft_attack"]
+    stats.hard_attack += contrib["hard_attack"]
+    stats.ap_attack += contrib["ap_attack"]
+    stats.air_attack += contrib["air_attack"]
+    stats.breakthrough += contrib["breakthrough"]
+    stats.defense += contrib["defense"]
+    stats.manpower += su.manpower
+    stats.build_cost_ic += contrib["build_cost_ic"]
+    if layer == "frontline":
+        stats.frontline_support_companies += 1
+    elif layer == "regimental":
+        stats.regimental_support_companies += 1
+    else:
+        stats.support_companies += 1
 
 
 def aggregate_stats(
@@ -215,22 +272,18 @@ def aggregate_stats(
         weighted_hardness += contrib["hardness"] * strength
         strength_total += strength
 
+    for support_name in template.frontline_support:
+        _apply_support(stats, support_name, sub_units, equipment_for, layer="frontline")
+    if template.regimental_support:
+        _apply_support(
+            stats,
+            template.regimental_support,
+            sub_units,
+            equipment_for,
+            layer="regimental",
+        )
     for support_name in template.support:
-        su = sub_units.get(support_name)
-        if su is None:
-            continue
-        contrib = _battalion_combat_contribution(su, equipment_for)
-        # Support companies do not add combat width or organisation but do
-        # contribute their attack/defense/cost stats.
-        stats.soft_attack += contrib["soft_attack"]
-        stats.hard_attack += contrib["hard_attack"]
-        stats.ap_attack += contrib["ap_attack"]
-        stats.air_attack += contrib["air_attack"]
-        stats.breakthrough += contrib["breakthrough"]
-        stats.defense += contrib["defense"]
-        stats.manpower += su.manpower
-        stats.build_cost_ic += contrib["build_cost_ic"]
-        stats.support_companies += 1
+        _apply_support(stats, support_name, sub_units, equipment_for, layer="backline")
 
     if strength_total > 0:
         stats.max_organisation = weighted_org / strength_total

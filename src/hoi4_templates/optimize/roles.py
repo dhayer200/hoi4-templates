@@ -1,26 +1,8 @@
 """Role catalog for the land-template matrix.
 
-A Role pins down the inputs that the per-cell optimizer needs that are
-not already captured by (region, era, wealth):
-
-  * `line_pool`: which battalion types are allowed on the line.
-  * `support_pool`: which support companies are allowed.
-  * `max_per_type`: upper bound on how many of any given line type may
-    appear. Keeps enumeration tractable and matches real HOI4 division
-    composition (typical max is 14 for a main line type, 4 for a
-    brigade-line type).
-  * `min_per_type`: lower bound on a given type (used to force armor-led
-    roles to keep a tank floor instead of degenerating into pure infantry).
-  * `objective`: scoring function the optimizer maximises.
-
-`applies_to` gates roles by (era, wealth). The space-marine role is the
-only one that does not apply universally: it needs late-war heavy or
-modern armor that only rich + post-1940 countries can field.
-
-Pools here are intentionally conservative: they reference battalion names
-that exist in vanilla HOI4 1.18 and skip exotic DLC-only units. If a
-referenced name is absent from the parsed sub_units map the optimizer
-just drops it silently, so the catalog tolerates DLC drift.
+Roles pin down line pools, the three TAOG 1.19 support layers, objective
+functions, and per-type caps. Army HQ templates are a separate role gated
+to post-1940 rich countries (TAOG content).
 """
 
 from __future__ import annotations
@@ -32,6 +14,7 @@ from hoi4_templates.combat.template import TemplateStats
 from hoi4_templates.optimize.objectives import (
     cost_efficient_score,
     defensive_score,
+    hq_command_score,
     offensive_score,
     space_marine_score,
     support_score,
@@ -40,17 +23,10 @@ from hoi4_templates.optimize.objectives import (
 
 @dataclass(frozen=True)
 class Role:
-    """One row of the matrix: what to ask the optimizer for at a cell.
-
-    `line_pool` is the default; `line_pool_override` can narrow the pool
-    by (era, wealth) when the default would explode the search space. For
-    example, offensive runs a separate sub-pool per armor class so the
-    enumerator does not waste time mixing light, medium, and modern armor
-    in the same template (which is never the right answer in HOI4).
-    """
-
     name: str
     line_pool: tuple[str, ...]
+    frontline_support_pool: tuple[str, ...]
+    regimental_support_pool: tuple[str, ...]
     support_pool: tuple[str, ...]
     objective: Callable[[TemplateStats], float]
     max_per_type: Mapping[str, int] = field(default_factory=dict)
@@ -69,11 +45,6 @@ class Role:
         return self.line_pool
 
 
-# Caps that mirror real HOI4 division composition. "Main" battalions
-# (infantry, motorized, mechanized, armor of any class) can stack to ~14;
-# brigade-line battalions (artillery, AT, AA, tank-destroyer, SP-arty)
-# stack to ~4. These also keep enumeration tractable: without them a
-# 12-type pool with width target 27 +/- 2 explodes to millions of templates.
 _MAIN_CAP = 14
 _BRIGADE_CAP = 4
 
@@ -116,15 +87,56 @@ def _caps_for(pool: tuple[str, ...]) -> dict[str, int]:
     return out
 
 
-# Support companies that are useful across most roles. Specialised supports
-# (artillery, anti_tank, anti_air) join role-specific pools. Keeping the
-# common set small bounds the 2^N subset enumeration that runs per skeleton.
-_COMMON_SUPPORT = (
+# TAOG 1.19 support layers — conservative vanilla pools.
+_FRONTLINE_SUPPORT = (
     "engineer",
     "recon",
-    "military_police",
+    "mot_recon",
+    "light_tank_recon",
+    "anti_tank",
+    "anti_air",
+)
+
+_REGIMENTAL_SUPPORT = (
+    "field_guns",
+    "fire_support",
+    "mot_fire_support",
+    "rocket_battery",
+    "anti_air_battery",
+    "anti_tank_battery",
+)
+
+_BACKLINE_SUPPORT = (
     "maintenance_company",
     "logistics_company",
+    "field_hospital",
+    "signal_company",
+    "military_police",
+    "artillery",
+    "rocket_artillery",
+)
+
+_HQ_LINE = (
+    "hq_infantry",
+    "hq_motorized",
+    "hq_light_armor",
+    "hq_medium_armor",
+    "hq_heavy_armor",
+    "hq_paratrooper",
+)
+
+_HQ_SUPPORT = (
+    "hq_support_company",
+    "hq_engineer",
+    "hq_recon",
+    "hq_signal",
+    "hq_logistics",
+    "hq_maintenance",
+    "hq_field_hospital",
+    "hq_military_police",
+    "hq_air_liaison",
+    "hq_naval_liaison",
+    "hq_specops",
 )
 
 
@@ -141,12 +153,6 @@ _OFFENSIVE_LINE = (
     "anti_tank_brigade",
 )
 
-
-# (era, wealth) -> offensive line pool. Hand-tuned to keep the enumerator's
-# search space bounded: a typical offensive division mixes one infantry-
-# class + one armor class + 1-2 brigade types, so we omit redundant tiers
-# that the optimizer would never pick anyway. Poor cells skip armor; middle
-# and rich cells get the era's best armor class only.
 _OFFENSIVE_POOLS_BY_CELL: dict[tuple[str, str], tuple[str, ...]] = {
     ("pre_1940", "poor"): (
         "infantry",
@@ -234,11 +240,17 @@ def _space_marine_applies(era: str, wealth: str) -> bool:
     return era == "post_1940" and wealth == "rich"
 
 
+def _hq_applies(era: str, wealth: str) -> bool:
+    return era == "post_1940" and wealth == "rich"
+
+
 ROLES: tuple[Role, ...] = (
     Role(
         name="offensive",
         line_pool=_OFFENSIVE_LINE,
-        support_pool=_COMMON_SUPPORT + ("artillery", "anti_tank"),
+        frontline_support_pool=_FRONTLINE_SUPPORT,
+        regimental_support_pool=_REGIMENTAL_SUPPORT,
+        support_pool=_BACKLINE_SUPPORT + ("artillery",),
         objective=offensive_score,
         max_per_type=_caps_for(_OFFENSIVE_LINE),
         line_pool_override=_offensive_pool_for,
@@ -246,36 +258,53 @@ ROLES: tuple[Role, ...] = (
     Role(
         name="defensive",
         line_pool=_DEFENSIVE_LINE,
-        support_pool=_COMMON_SUPPORT + ("anti_tank", "anti_air"),
+        frontline_support_pool=_FRONTLINE_SUPPORT,
+        regimental_support_pool=_REGIMENTAL_SUPPORT,
+        support_pool=_BACKLINE_SUPPORT + ("anti_air",),
         objective=defensive_score,
         max_per_type=_caps_for(_DEFENSIVE_LINE),
     ),
     Role(
         name="support",
         line_pool=_SUPPORT_LINE,
-        support_pool=_COMMON_SUPPORT,
+        frontline_support_pool=("recon",),
+        regimental_support_pool=(),
+        support_pool=_BACKLINE_SUPPORT,
         objective=support_score,
         max_per_type=_caps_for(_SUPPORT_LINE),
     ),
     Role(
         name="cost_efficient",
         line_pool=_COST_EFFICIENT_LINE,
-        support_pool=_COMMON_SUPPORT + ("artillery",),
+        frontline_support_pool=("engineer", "recon"),
+        regimental_support_pool=("field_guns", "fire_support"),
+        support_pool=_BACKLINE_SUPPORT,
         objective=cost_efficient_score,
         max_per_type=_caps_for(_COST_EFFICIENT_LINE),
     ),
     Role(
         name="space_marine",
         line_pool=_SPACE_MARINE_LINE,
-        support_pool=_COMMON_SUPPORT + ("anti_tank", "anti_air"),
+        frontline_support_pool=_FRONTLINE_SUPPORT,
+        regimental_support_pool=_REGIMENTAL_SUPPORT,
+        support_pool=_BACKLINE_SUPPORT,
         objective=space_marine_score,
         max_per_type=_caps_for(_SPACE_MARINE_LINE),
         min_per_type={"heavy_armor": 3},
         applies_to=_space_marine_applies,
     ),
+    Role(
+        name="army_hq",
+        line_pool=_HQ_LINE,
+        frontline_support_pool=_HQ_SUPPORT,
+        regimental_support_pool=(),
+        support_pool=(),
+        objective=hq_command_score,
+        max_per_type={name: 1 for name in _HQ_LINE},
+        applies_to=_hq_applies,
+    ),
 )
 
 
 def roles_for_cell(era: str, wealth: str) -> list[Role]:
-    """Return the subset of ROLES that apply to a given (era, wealth) cell."""
     return [r for r in ROLES if r.applies_to(era, wealth)]

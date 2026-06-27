@@ -1,0 +1,37 @@
+---
+description: Point agents to Kapare SDLC — canonical deep-onboarding.md
+alwaysApply: true
+---
+
+# Kapare SDLC — canonical onboarding
+
+All development on **hoi4-templates** follows the Kapare pipeline defined in:
+
+**`/Users/mbp/brain/projects/deep-onboarding.md`**
+
+When starting work, picking a tier, or unsure which step you are on — read that file first.
+
+## This repo
+
+| Doc | Purpose |
+|-----|---------|
+| [docs/DEEP-START.md](../docs/DEEP-START.md) | Day-one commands and paths |
+| [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md) | Pre-ship, branches, testing |
+| [docs/agentic/tickets/](../docs/agentic/tickets/) | Tickets (`HOI4-NNN`) |
+
+## Human gates — never skip
+
+- Do **not** commit, push, open PR, or merge unless the user explicitly asks.
+- Do **not** skip pre-ship before claiming work is done.
+
+## Tier quick reference
+
+| Tier | Examples in this repo |
+|------|------------------------|
+| T0 | README, OVERVIEW, Typst copy |
+| T1 | Cookbook styling only |
+| T2 | CLI flags, matrix JSON shape, Typst render |
+| T3 | Parser, combat roll-up, optimizer, objectives |
+| T4 | N/A unless auth/PII added later |
+
+T3+ requires **failing tests first**, then implement. T3+ requires **Bugbot** before PR.

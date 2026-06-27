@@ -1,0 +1,30 @@
+---
+description: Kapare SDLC — follow deep-onboarding.md for HOI4 mod/tooling work
+alwaysApply: true
+---
+
+# Kapare SDLC (HOI4)
+
+**Canonical playbook:** [../deep-onboarding.md](../deep-onboarding.md) (workspace root). Read it when starting work, planning features, or before claiming a task is done.
+
+## Workflow
+
+Use **6-step lite** (T0–T1, simple T2) or **full 13-step Kapare** (T2 with risk, all T3–T4) per deep-onboarding. Always declare **tier (T0–T4)** before implementing.
+
+**Loopback:** If tests, verify, or Bugbot fail → return to Build.
+
+## HOI4 context
+
+- **App:** Hearts of Iron IV mod / tooling project
+- **Tickets:** `docs/agentic/tickets/HOI4-NNN-short-name.md` (create for non-trivial work)
+- **Verify before "done":**
+  - `make test` or `pytest` when Python tooling changed
+  - Manual smoke for mod/script changes
+
+## Human gates (never skip)
+
+Do **not** commit, push, or deploy unless the user explicitly asks.
+
+## Agent behavior
+
+- Propose tier and current Kapare step at the start of non-trivial tasks

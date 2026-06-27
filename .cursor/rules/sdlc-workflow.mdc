@@ -1,0 +1,35 @@
+---
+description: Kapare 13-step SDLC — feature branches, tiers, human gates
+alwaysApply: true
+---
+
+# SDLC workflow (Kapare)
+
+Canonical playbook: **`/Users/mbp/brain/projects/deep-onboarding.md`**
+
+## Agent workflow
+
+1. **Slice** — create or read `docs/agentic/tickets/HOI4-NNN-*.md` with tier
+2. **StoryWeaver + Challenger** — user stories + acceptance criteria in ticket (full 13-step for T3+)
+3. **Plan** — `docs/agentic/work/HOI4-NNN/plan.md` for non-trivial work
+4. **Test Architect** — failing pytest first (**T3+**)
+5. **Build** — implement on `feature/HOI4-NNN-short-name`
+6. **Verify** — `make pre-ship` must pass before claiming done
+7. **Bugbot** — branch review (**T3+**, before PR)
+8. **Ship** — PR only when user asks
+
+## 6-step lite (T0–T1, simple T2)
+
+Slice → Plan → (Test if T3+) → Build → Verify (pre-ship) → Ship (user asks)
+
+## Branch discipline
+
+```bash
+make feature HOI4=011-website-shell   # or: ./scripts/new-feature.sh HOI4-011-website-shell
+```
+
+Never commit directly to `main`. Run `make setup-hooks` once per clone.
+
+## Loopback
+
+If tests, pre-ship, or Bugbot fail → back to Builder. If Challenger rejects stories → back to StoryWeaver.

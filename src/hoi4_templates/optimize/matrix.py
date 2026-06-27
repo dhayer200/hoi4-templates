@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from hoi4_templates.combat.template import TemplateStats
-from hoi4_templates.optimize.cell import CellResult, optimize_cell
+from hoi4_templates.optimize.cell import CellResult, optimize_cell, optimize_hq_cell
 from hoi4_templates.optimize.roles import Role, roles_for_cell
 from hoi4_templates.parse.equipment import Equipment
 from hoi4_templates.parse.terrain import Terrain
@@ -49,10 +49,7 @@ def _available_in_era(
     su = sub_units.get(name)
     if su is None:
         return False
-    for archetype in su.need:
-        if archetype not in equipment_for:
-            return False
-    return True
+    return all(archetype in equipment_for for archetype in su.need)
 
 
 # Wealth-tier IC budget per division. First-pass values calibrated against
@@ -102,6 +99,8 @@ def _winner_dict(result: CellResult, role: Role) -> dict:
             {"sub_unit": e.sub_unit, "count": e.count}
             for e in result.template.line
         ],
+        "frontline_support": sorted(result.template.frontline_support),
+        "regimental_support": result.template.regimental_support,
         "support": sorted(result.template.support),
         "stats": stats.as_dict(),
     }
@@ -146,25 +145,50 @@ def run_matrix(
                         for n in role.support_pool
                         if _available_in_era(n, sub_units, equipment_for)
                     )
+                    frontline_pool = tuple(
+                        n
+                        for n in role.frontline_support_pool
+                        if _available_in_era(n, sub_units, equipment_for)
+                    )
+                    regimental_pool = tuple(
+                        n
+                        for n in role.regimental_support_pool
+                        if _available_in_era(n, sub_units, equipment_for)
+                    )
                     if progress:
                         print(
                             f"  {region.name:18s} {era:9s} {wealth:6s} "
                             f"{role.name:14s}  w={width_target:.1f} "
                             f"ic_cap={ic_cap}  "
-                            f"|line|={len(line_pool)} |sup|={len(support_pool)}"
+                            f"|line|={len(line_pool)} "
+                            f"|fl|={len(frontline_pool)} "
+                            f"|reg|={len(regimental_pool)} "
+                            f"|bl|={len(support_pool)}"
                         )
-                    result = optimize_cell(
-                        line_pool=line_pool,
-                        support_pool=support_pool,
-                        sub_units=sub_units,
-                        equipment_for=equipment_for,
-                        width_target=width_target,
-                        width_tolerance=WIDTH_TOLERANCE,
-                        objective=role.objective,
-                        max_per_type=role.max_per_type or None,
-                        min_per_type=role.min_per_type or None,
-                        ic_cap=ic_cap,
-                    )
+                    if role.name == "army_hq":
+                        result = optimize_hq_cell(
+                            line_pool=line_pool,
+                            frontline_support_pool=frontline_pool,
+                            sub_units=sub_units,
+                            equipment_for=equipment_for,
+                            objective=role.objective,
+                            ic_cap=ic_cap,
+                        )
+                    else:
+                        result = optimize_cell(
+                            line_pool=line_pool,
+                            frontline_support_pool=frontline_pool,
+                            regimental_support_pool=regimental_pool,
+                            support_pool=support_pool,
+                            sub_units=sub_units,
+                            equipment_for=equipment_for,
+                            width_target=width_target,
+                            width_tolerance=WIDTH_TOLERANCE,
+                            objective=role.objective,
+                            max_per_type=role.max_per_type or None,
+                            min_per_type=role.min_per_type or None,
+                            ic_cap=ic_cap,
+                        )
                     rows.append(
                         MatrixRow(
                             region=region.name,

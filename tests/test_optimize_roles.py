@@ -38,6 +38,16 @@ def test_space_marine_requires_heavy_armor() -> None:
     assert marine.min_per_type.get("heavy_armor", 0) >= 1
 
 
+def test_army_hq_only_applies_to_rich_post_1940() -> None:
+    cells_with_hq = []
+    for era in ("pre_1940", "post_1940"):
+        for wealth in ("poor", "middle", "rich"):
+            applicable = {r.name for r in roles_for_cell(era, wealth)}
+            if "army_hq" in applicable:
+                cells_with_hq.append((era, wealth))
+    assert cells_with_hq == [("post_1940", "rich")]
+
+
 def test_offensive_pool_narrows_per_cell() -> None:
     """Offensive uses a smaller per-(era, wealth) pool to bound enumeration."""
     offensive = next(r for r in ROLES if r.name == "offensive")

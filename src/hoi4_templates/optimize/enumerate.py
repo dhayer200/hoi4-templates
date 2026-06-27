@@ -22,8 +22,12 @@ from hoi4_templates.parse.units import SubUnit
 # HOI4 hard cap on line battalions per division.
 MAX_LINE_BATTALIONS = 25
 
-# HOI4 hard cap on support companies per division.
-MAX_SUPPORT_COMPANIES = 5
+# TAOG 1.19 removed the hard 5-support cap. We still bound enumeration for
+# tractability and model artillery vulnerability via objective shielding.
+MAX_FRONTLINE_SUPPORT = 4
+MAX_BACKLINE_SUPPORT = 8
+# Legacy alias used by attach_supports in tests.
+MAX_SUPPORT_COMPANIES = MAX_BACKLINE_SUPPORT
 
 
 def enumerate_line_templates(

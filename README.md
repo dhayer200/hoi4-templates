@@ -1,51 +1,71 @@
 # hoi4-templates
 
-Optimal land-division templates for Hearts of Iron IV, derived from the underlying combat math instead of community opinion. Built against patch 1.18 (April 2026) with the Götterdämmerung expansion.
+Optimal HOI4 meta reference — **land, air, and navy** — derived from game-file math instead of forum opinion. Built against **patch 1.19 (Thunder at the Gates)** with NCNS doctrine changes.
 
-Two outputs come out of the same Python pipeline:
+**SDLC:** All work follows the [Kapare 13-step pipeline](/Users/mbp/brain/projects/deep-onboarding.md). Start here: [docs/DEEP-START.md](docs/DEEP-START.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
 
-1. A paper (`paper/paper.pdf`) presenting a multi-objective optimization model and ten case studies.
-2. A cookbook (`cookbook/cookbook.pdf`) listing the optimal template for every combination of region, era, country wealth, and division role.
+Two outputs come from the same Python pipeline:
 
-Both are built by parsing the game files, running a combat model, solving the per-cell optimization, and then rendering the documents with Typst.
+1. A paper (`paper/paper.pdf`) presenting the optimization model and results snapshot.
+2. A cookbook (`cookbook/cookbook.pdf`) listing the optimal template for every (region, era, wealth, role) cell.
+
+Long-term goal: a **website** that unifies land, air, and navy matrices as a one-stop meta guide (`web/` — deploys to GitHub Pages on push to `main`).
 
 ## Requirements
 
-- Python 3.12 or newer
-- Typst (any recent version)
-- A local Hearts of Iron IV install, with its path in the `HOI4_INSTALL` environment variable
+- Python 3.12+
+- Typst
+- Local Hearts of Iron IV install (`HOI4_INSTALL`)
 
 ## Setup
 
 ```sh
-git clone <repo>
-cd hoi4-templates
 pip install -e '.[dev]'
 export HOI4_INSTALL="/path/to/Hearts of Iron IV"
-make all
+make setup-hooks   # once — blocks direct push to main
+make pre-ship        # lint + test + mypy + PDFs (required before PR)
+make web-dev         # localhost meta browser
+make web-build       # static site → web/dist/
+make all             # optimize land + air + navy + PDFs + web build (needs HOI4 install)
 ```
 
-`make all` parses the game files, runs the optimizer across the full matrix, and rebuilds both PDFs. To run only the optimizer:
+`make all` runs all three optimizers and rebuilds PDFs plus the static site.
 
 ```sh
-python -m hoi4_templates.cli optimize-land --progress
+python -m hoi4_templates.cli optimize-all --progress
 ```
 
-The optimizer writes `data/derived/land_matrix.json`, one row per (region, era, wealth, role) cell.
+Output: `data/derived/land_matrix.json`, `air_matrix.json`, `navy_matrix.json`
+
+## What's in 1.19
+
+- Three support layers (frontline / regimental / backline)
+- Regimental support: field guns, fire support, rocket batteries
+- Army HQ templates (TAOG)
+- No hard 5-support cap (optimizer models artillery shielding)
+- Support battalion stat modifiers applied to roll-ups
 
 ## Layout
 
 ```
 src/hoi4_templates/   parser, combat model, optimizer
-data/                 raw (gitignored) and derived (committed) tables
-paper/                Typst source for the paper
-cookbook/             Typst source for the cookbook
-tests/                pytest suite
+web/                  Vite + React meta browser (land + air + navy)
+data/derived/         committed matrix JSON (land, air, navy)
+paper/ + cookbook/    Typst → PDF
+docs/agentic/         Kapare tickets (HOI4-NNN)
+tests/
+.cursor/rules/        SDLC rules → deep-onboarding.md
 ```
 
 ## Status
 
-Early scaffold. See `/Users/mbp/.claude/plans/i-would-like-to-bright-quail.md` (locally, not in this repo) for the full project plan.
+Phases 1–14 complete: land + air + navy matrices, web browser, GitHub Pages deploy workflow. Cookbook air/navy sections and plane/ship designer modeling are next.
+
+## Deploy (GitHub Pages)
+
+1. Repo **Settings → Pages → Build and deployment → Source: GitHub Actions**
+2. Push to `main` — `.github/workflows/pages.yml` builds `web/dist` and publishes
+3. Site URL: `https://<user>.github.io/<repo>/`
 
 ## License
 

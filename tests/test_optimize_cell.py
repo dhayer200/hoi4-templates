@@ -63,6 +63,8 @@ def test_optimize_cell_offensive_at_width_20() -> None:
     """Offensive score returns the highest-scoring valid composition."""
     result = optimize_cell(
         line_pool=["infantry", "artillery_brigade"],
+        frontline_support_pool=[],
+        regimental_support_pool=[],
         support_pool=[],
         sub_units=_sub_units(),
         equipment_for=_equipment(),
@@ -84,6 +86,8 @@ def test_optimize_cell_cost_efficient_prefers_pure_infantry() -> None:
     """Cost-efficient score should prefer pure infantry (cheap per IC)."""
     result = optimize_cell(
         line_pool=["infantry", "artillery_brigade"],
+        frontline_support_pool=[],
+        regimental_support_pool=[],
         support_pool=[],
         sub_units=_sub_units(),
         equipment_for=_equipment(),
@@ -111,6 +115,8 @@ def test_optimize_cell_respects_ic_cap() -> None:
     """
     cheap = optimize_cell(
         line_pool=["infantry", "artillery_brigade"],
+        frontline_support_pool=[],
+        regimental_support_pool=[],
         support_pool=[],
         sub_units=_sub_units(),
         equipment_for=_equipment(),
@@ -123,6 +129,8 @@ def test_optimize_cell_respects_ic_cap() -> None:
     assert cheap.stats.build_cost_ic <= 600.0
     expensive = optimize_cell(
         line_pool=["infantry", "artillery_brigade"],
+        frontline_support_pool=[],
+        regimental_support_pool=[],
         support_pool=[],
         sub_units=_sub_units(),
         equipment_for=_equipment(),
@@ -138,6 +146,8 @@ def test_optimize_cell_respects_min_per_type() -> None:
     """min_per_type forces the chosen template to include a battalion type."""
     result = optimize_cell(
         line_pool=["infantry", "artillery_brigade"],
+        frontline_support_pool=[],
+        regimental_support_pool=[],
         support_pool=[],
         sub_units=_sub_units(),
         equipment_for=_equipment(),
@@ -155,6 +165,8 @@ def test_optimize_cell_returns_none_when_no_fit() -> None:
     """If width target can't be hit with the pool, return None."""
     result = optimize_cell(
         line_pool=["artillery_brigade"],  # only width-3 batts
+        frontline_support_pool=[],
+        regimental_support_pool=[],
         support_pool=[],
         sub_units=_sub_units(),
         equipment_for=_equipment(),
