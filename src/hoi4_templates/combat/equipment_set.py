@@ -33,6 +33,11 @@ def _has_attack_stats(eq: Equipment) -> bool:
         or eq.hard_attack > 0
         or eq.ap_attack > 0
         or eq.air_attack > 0
+        or eq.air_ground_attack > 0
+        or eq.strategic_bombing > 0
+        or eq.naval_strike_attack > 0
+        or eq.naval_dominance_factor > 0
+        or eq.lg_armor_piercing > 0
     )
 
 

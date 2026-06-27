@@ -1,0 +1,14 @@
+---
+description: hoi4-templates domain conventions
+alwaysApply: true
+---
+
+# hoi4-templates conventions
+
+- **Patch target:** document current HOI4 patch in README / OVERVIEW (currently 1.19 TAOG).
+- **Game data:** never commit `data/raw/` or full HOI4 installs; use `$HOI4_INSTALL` locally.
+- **Derived artifacts:** `data/derived/land_matrix.json` is committed; regenerate with `make data` after optimizer changes.
+- **Outputs:** `paper/` and `cookbook/` Typst sources read matrix JSON; run `make pre-ship` or `make all` for full rebuild.
+- **Website goal:** unified land + air + navy meta site — track phases in OVERVIEW and tickets.
+
+When scope changes, update OVERVIEW phase tracker and ticket acceptance criteria (Dockeeper step).

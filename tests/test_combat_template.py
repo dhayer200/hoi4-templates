@@ -9,10 +9,13 @@ company. Expected sums are computed by hand in each test.
 
 from __future__ import annotations
 
+import pytest
+
 from hoi4_templates.combat.template import (
     Template,
     TemplateLine,
     aggregate_stats,
+    support_contribution,
 )
 from hoi4_templates.parse.equipment import Equipment
 from hoi4_templates.parse.units import SubUnit
@@ -140,8 +143,11 @@ def test_seven_two_template() -> None:
     # because the battalion `need`s both. So per art battalion: 25 + 6 = 31.
     # 7 inf * 6 + 2 art * 31 = 42 + 62 = 104.
     assert stats.soft_attack == 104
-    # max_organisation: min(60, 60, 60, 60, 60, 60, 60, 10, 10) = 10
-    assert stats.max_organisation == 10
+    # max_organisation: strength-weighted average across line battalions.
+    # inf: org 60, str 25, count 7 -> strength total 175, weighted org 10500.
+    # art: org 10, str 20, count 2 -> strength total 40, weighted org 400.
+    # Average = (10500 + 400) / (175 + 40) = 10900 / 215 = ~50.7.
+    assert stats.max_organisation == pytest.approx(10900 / 215)
     # IC: 7 inf * (0.5 * 100) + 2 art * (0.5 * 50 + 6 * 36)
     # = 7 * 50 + 2 * (25 + 216) = 350 + 2 * 241 = 350 + 482 = 832
     assert stats.build_cost_ic == 832
@@ -178,6 +184,39 @@ def test_missing_sub_unit_silently_skipped() -> None:
     )
     stats = aggregate_stats(t, _sub_units(), _equipment_for())
     assert stats.line_battalions == 3  # the ghost entry is dropped
+
+
+def test_support_contribution_matches_aggregate_stats() -> None:
+    """A cached support contribution plus the line-only stats must equal
+    aggregate_stats on the full template. This is the invariant the
+    per-cell optimizer relies on to avoid re-walking the line list for
+    every (skeleton, support_subset) pair."""
+    sub_units = _sub_units()
+    equipment_for = _equipment_for()
+    skeleton = Template(name="", line=[TemplateLine(sub_unit="infantry", count=7)])
+    full = Template(
+        name="",
+        line=[TemplateLine(sub_unit="infantry", count=7)],
+        support=["engineer"],
+    )
+    base = aggregate_stats(skeleton, sub_units, equipment_for)
+    contrib = support_contribution("engineer", sub_units, equipment_for)
+    assert contrib is not None
+    expected = aggregate_stats(full, sub_units, equipment_for)
+
+    # Apply the cached increments and verify each summed field matches.
+    assert base.soft_attack + contrib["soft_attack"] == expected.soft_attack
+    assert base.hard_attack + contrib["hard_attack"] == expected.hard_attack
+    assert base.defense + contrib["defense"] == expected.defense
+    assert base.breakthrough + contrib["breakthrough"] == expected.breakthrough
+    assert base.build_cost_ic + contrib["build_cost_ic"] == expected.build_cost_ic
+    assert base.manpower + int(contrib["manpower"]) == expected.manpower
+
+
+def test_support_contribution_unknown_name_returns_none() -> None:
+    sub_units = _sub_units()
+    equipment_for = _equipment_for()
+    assert support_contribution("not_a_real_support", sub_units, equipment_for) is None
 
 
 def test_zero_count_is_ignored() -> None:

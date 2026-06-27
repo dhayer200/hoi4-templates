@@ -31,12 +31,17 @@ def test_two_eras() -> None:
 
 def test_three_wealth_tiers_cover_factory_range() -> None:
     assert [t.name for t in WEALTH_TIERS] == ["poor", "middle", "rich"]
-    assert wealth_tier_for(10).name == "poor"
-    assert wealth_tier_for(29).name == "poor"
-    assert wealth_tier_for(30).name == "middle"
-    assert wealth_tier_for(99).name == "middle"
-    assert wealth_tier_for(100).name == "rich"
-    assert wealth_tier_for(500).name == "rich"
+    for factories, expected in (
+        (10, "poor"),
+        (29, "poor"),
+        (30, "middle"),
+        (99, "middle"),
+        (100, "rich"),
+        (500, "rich"),
+    ):
+        tier = wealth_tier_for(factories)
+        assert tier is not None
+        assert tier.name == expected
 
 
 def test_regions_by_name_lookup() -> None:

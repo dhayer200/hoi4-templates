@@ -140,12 +140,8 @@ def test_medium_armor_template_uses_default_equipment_design(
     """A 14 medium_armor template in 1939.
 
     medium_armor needs `medium_tank_chassis` as its equipment archetype.
-    Two kinds of variants share that archetype: chassis-only research
-    entries (medium_tank_chassis_X, no attack stats, not buildable) and
-    pre-designed default tanks (medium_tank_equipment_X, full stats and
-    buildable). The chooser prefers the buildable variant with attack
-    stats, so we get medium_tank_equipment_1 in 1939: SA 19, HA 14,
-    AP 61, DEF 5, BRK 36, hardness 0.9, armor 60.
+    TAOG 1.19 adds a battalion-level breakthrough modifier on medium_armor
+    (+0.15), so per-battalion breakthrough is 36 * 1.15 = 41.4.
     """
     template = Template(
         name="med-tank-14",
@@ -158,7 +154,7 @@ def test_medium_armor_template_uses_default_equipment_design(
     assert stats.hard_attack == 14 * 14
     assert stats.ap_attack == 14 * 61
     assert stats.defense == 14 * 5
-    assert stats.breakthrough == 14 * 36
+    assert stats.breakthrough == pytest.approx(14 * 36 * 1.15)
     assert stats.armor_value == 60
     assert stats.hardness == pytest.approx(0.9)
 

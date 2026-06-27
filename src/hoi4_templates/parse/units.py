@@ -7,6 +7,16 @@ from pathlib import Path
 
 from .paradox import Block, Value, parse_file
 
+# Combat stat keys that HOI4 expresses as battalion-level multipliers.
+_STAT_MODIFIER_KEYS = (
+    "soft_attack",
+    "hard_attack",
+    "ap_attack",
+    "air_attack",
+    "breakthrough",
+    "defense",
+)
+
 
 @dataclass
 class SubUnit:
@@ -25,6 +35,11 @@ class SubUnit:
     weight: float = 0.0
     supply_consumption: float = 0.0
     need: dict[str, int] = field(default_factory=dict)
+    stat_modifiers: dict[str, float] = field(default_factory=dict)
+    regimental: bool = False
+    allow_in_army_hq: bool = False
+    land_air_wing_size: int = 0
+    carrier_air_wing_size: int = 0
     active: bool | None = None
     source_file: str = ""
 
@@ -97,6 +112,16 @@ def _extract_sub_unit(name: str, block: Block, source_file: str) -> SubUnit:
                 if isinstance(val, Block):
                     for k2, v2 in val.items:
                         su.need[k2] = _as_int(v2)
+            case "regimental":
+                su.regimental = bool(val) if isinstance(val, bool) else False
+            case "allow_in_army_hq":
+                su.allow_in_army_hq = bool(val) if isinstance(val, bool) else False
+            case "land_air_wing_size":
+                su.land_air_wing_size = _as_int(val)
+            case "carrier_air_wing_size":
+                su.carrier_air_wing_size = _as_int(val)
+            case key if key in _STAT_MODIFIER_KEYS:
+                su.stat_modifiers[key] = _as_float(val)
             case _:
                 pass
     return su

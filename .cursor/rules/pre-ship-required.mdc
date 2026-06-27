@@ -1,0 +1,16 @@
+---
+description: Run pre-ship before marking work complete or opening a PR
+alwaysApply: true
+---
+
+# Pre-ship required
+
+After substantive changes (`src/`, `tests/`, `paper/`, `cookbook/`, `Makefile`, CI):
+
+1. Run **`make pre-ship`** — must pass before telling the user the branch is ready
+2. **Tier 3+:** confirm new or updated pytest tests exist and pass
+3. **Matrix changes:** if optimizer logic changed, re-run `make data` locally when `HOI4_INSTALL` is set and commit updated `land_matrix.json` if intentional
+
+Do not open a PR without pre-ship passing unless the user explicitly waives it.
+
+Pre-ship = `ruff` + `pytest` + `mypy` + Typst compile (uses committed `land_matrix.json`; does not re-run full HOI4 parse).

@@ -8,6 +8,7 @@ ignore them here.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,26 @@ class Equipment:
     ap_attack: float = 0.0
     air_attack: float = 0.0
 
+    # Air combat (planes)
+    air_agility: float = 0.0
+    air_defence: float = 0.0
+    air_ground_attack: float = 0.0
+    air_superiority: float = 0.0
+    air_range: float = 0.0
+    naval_strike_attack: float = 0.0
+    naval_strike_targetting: float = 0.0
+    strategic_bombing: float = 0.0
+
+    # Naval combat (hulls)
+    naval_dominance_factor: float = 0.0
+    lg_armor_piercing: float = 0.0
+    hg_armor_piercing: float = 0.0
+    anti_air_attack: float = 0.0
+    sub_visibility: float = 0.0
+    surface_visibility: float = 0.0
+    naval_speed: float = 0.0
+    naval_range: float = 0.0
+
     # Economic
     build_cost_ic: float = 0.0
     resources: dict[str, int] = field(default_factory=dict)
@@ -70,6 +91,22 @@ _KNOWN_KEYS: set[str] = {
     "hard_attack",
     "ap_attack",
     "air_attack",
+    "air_agility",
+    "air_defence",
+    "air_ground_attack",
+    "air_superiority",
+    "air_range",
+    "naval_strike_attack",
+    "naval_strike_targetting",
+    "strategic_bombing",
+    "naval_dominance_factor",
+    "lg_armor_piercing",
+    "hg_armor_piercing",
+    "anti_air_attack",
+    "sub_visibility",
+    "surface_visibility",
+    "naval_speed",
+    "naval_range",
     "build_cost_ic",
     "resources",
     "lend_lease_cost",
@@ -107,7 +144,8 @@ def _coerce(raw: Any, default: Any) -> Any:
         return default
     if isinstance(default, float):
         if isinstance(raw, (int, float)) and not isinstance(raw, bool):
-            return float(raw)
+            val = float(raw)
+            return val if math.isfinite(val) else default
         return default
     if isinstance(default, str):
         return str(raw) if isinstance(raw, str) else default
@@ -138,6 +176,30 @@ def _build_equipment(
     eq.hard_attack = _coerce(raw.get("hard_attack"), eq.hard_attack)
     eq.ap_attack = _coerce(raw.get("ap_attack"), eq.ap_attack)
     eq.air_attack = _coerce(raw.get("air_attack"), eq.air_attack)
+    eq.air_agility = _coerce(raw.get("air_agility"), eq.air_agility)
+    eq.air_defence = _coerce(raw.get("air_defence"), eq.air_defence)
+    eq.air_ground_attack = _coerce(raw.get("air_ground_attack"), eq.air_ground_attack)
+    eq.air_superiority = _coerce(raw.get("air_superiority"), eq.air_superiority)
+    eq.air_range = _coerce(raw.get("air_range"), eq.air_range)
+    eq.naval_strike_attack = _coerce(
+        raw.get("naval_strike_attack"), eq.naval_strike_attack
+    )
+    eq.naval_strike_targetting = _coerce(
+        raw.get("naval_strike_targetting"), eq.naval_strike_targetting
+    )
+    eq.strategic_bombing = _coerce(raw.get("strategic_bombing"), eq.strategic_bombing)
+    eq.naval_dominance_factor = _coerce(
+        raw.get("naval_dominance_factor"), eq.naval_dominance_factor
+    )
+    eq.lg_armor_piercing = _coerce(raw.get("lg_armor_piercing"), eq.lg_armor_piercing)
+    eq.hg_armor_piercing = _coerce(raw.get("hg_armor_piercing"), eq.hg_armor_piercing)
+    eq.anti_air_attack = _coerce(raw.get("anti_air_attack"), eq.anti_air_attack)
+    eq.sub_visibility = _coerce(raw.get("sub_visibility"), eq.sub_visibility)
+    eq.surface_visibility = _coerce(
+        raw.get("surface_visibility"), eq.surface_visibility
+    )
+    eq.naval_speed = _coerce(raw.get("naval_speed"), eq.naval_speed)
+    eq.naval_range = _coerce(raw.get("naval_range"), eq.naval_range)
     eq.build_cost_ic = _coerce(raw.get("build_cost_ic"), eq.build_cost_ic)
     eq.lend_lease_cost = _coerce(raw.get("lend_lease_cost"), eq.lend_lease_cost)
     resources = raw.get("resources")

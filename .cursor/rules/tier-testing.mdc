@@ -1,0 +1,33 @@
+---
+description: Tier 3+ domain changes require pytest regression tests
+alwaysApply: true
+---
+
+# Tier testing gate
+
+Canonical tiers: **`/Users/mbp/brain/projects/deep-onboarding.md`** (Tier table)
+
+## Tier 3+ requires tests (pytest)
+
+Before completing work on:
+
+- Paradox parser (`parse/paradox.py`, units, equipment, terrain)
+- Combat stat roll-up (`combat/template.py`, support modifiers, layers)
+- Optimizer (`optimize/cell.py`, objectives, roles, matrix)
+- Taxonomy / matrix dimensions
+- Real HOI4 integration tests (`test_combat_real_data.py`)
+
+**Workflow:** StoryWeaver + Challenger → **failing test first** → implement → `make test` green → `make pre-ship`.
+
+## Tier 0–2
+
+Docs-only, Typst styling, CLI help text: pre-ship sufficient unless user asks for tests.
+
+## Integration tests
+
+Tests gated on `$HOI4_INSTALL` skip in CI — run locally before matrix-altering merges when install is available.
+
+## Bugbot + security-review
+
+- **T3+:** Bugbot on branch diff before PR
+- **T4:** security-review (if auth, PII, or secrets are ever introduced)
